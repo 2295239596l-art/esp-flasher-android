@@ -129,7 +129,7 @@ fun FlasherScreen(vm: FlasherViewModel) {
             StatusAndLog(state, vm)
             if (!state.showLog) Box(Modifier.weight(1f))
             Text(
-                "Powered by esp-serial-flasher ${BuildConfig.FLASHER_VERSION}",
+                "基于 esp-serial-flasher ${BuildConfig.FLASHER_VERSION}",
                 Modifier.align(Alignment.CenterHorizontally),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -149,10 +149,10 @@ fun FlasherScreen(vm: FlasherViewModel) {
         PrimaryTabRow(selectedTabIndex = pager.currentPage) {
             Page.entries.forEach { page ->
                 val label = when (page) {
-                    Page.FLASH -> "Flash"
-                    Page.DEVICE -> "Device"
-                    Page.EFUSE -> "eFuse"
-                    Page.MONITOR -> if (state.monitoring) "Monitor ●" else "Monitor"
+                    Page.FLASH -> "烧录"
+                    Page.DEVICE -> "设备"
+                    Page.EFUSE -> "eFuse(只读)"
+                    Page.MONITOR -> if (state.monitoring) "串口 ●" else "串口"
                 }
                 Tab(selected = pager.currentPage == page.ordinal, onClick = { vm.selectPage(page) }, text = { Text(label) })
             }
@@ -173,8 +173,8 @@ fun FlasherScreen(vm: FlasherViewModel) {
 @Composable
 private fun DeviceList(state: UiState, vm: FlasherViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("ESP Flasher", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-        TextButton(onClick = vm::refreshDevices) { Text("Refresh") }
+        Text("ESP 烧录器", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+        TextButton(onClick = vm::refreshDevices) { Text("刷新") }
     }
     if (state.devices.isEmpty()) {
         Column(
@@ -183,9 +183,9 @@ private fun DeviceList(state: UiState, vm: FlasherViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AppLogo(96.dp)
-            Text("Plug in an ESP board", style = MaterialTheme.typography.titleMedium)
+            Text("请连接 ESP 开发板", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Use a USB-OTG cable. Boards with a USB-UART bridge and chips with built-in USB both work.",
+                "请使用 USB-OTG 线连接。支持板载 USB 转串口芯片（CH340/CP210x/FTDI）及原生 USB 芯片。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -204,18 +204,18 @@ private fun DeviceList(state: UiState, vm: FlasherViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Button(onClick = { vm.connect(driver) }, enabled = !state.busy) { Text("Connect") }
+                Button(onClick = { vm.connect(driver) }, enabled = !state.busy) { Text("连接") }
             }
         }
     }
 }
 
 private fun adapterKind(vendorId: Int) = when (vendorId) {
-    UsbSerialBridge.ESPRESSIF_VID -> "Built-in USB"
+    UsbSerialBridge.ESPRESSIF_VID -> "原生 USB"
     0x10C4 -> "CP210x"
     0x1A86 -> "CH34x"
     0x0403 -> "FTDI"
-    else -> "USB-UART"
+    else -> "USB 转串口"
 }
 
 /** The launcher icon, drawn in the UI (adaptive-icon mipmaps can't be painted directly). */
@@ -232,12 +232,12 @@ private fun DeviceHeader(state: UiState, vm: FlasherViewModel) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(info?.chip ?: "Connecting…", style = MaterialTheme.typography.titleLarge)
+                Text(info?.chip ?: "正在连接…", style = MaterialTheme.typography.titleLarge)
                 if (info != null) {
                     Text(
                         listOfNotNull(
-                            info.revision?.let { "rev v${it / 100}.${it % 100}" },
-                            info.flashSize?.let { "${it shr 20} MB flash" },
+                            info.revision?.let { "版本 v${it / 100}.${it % 100}" },
+                            info.flashSize?.let { "${it shr 20} MB Flash" },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -249,7 +249,7 @@ private fun DeviceHeader(state: UiState, vm: FlasherViewModel) {
                     maxLines = 1,
                 )
             }
-            TextButton(onClick = vm::disconnect, enabled = !state.busy) { Text("Disconnect") }
+            TextButton(onClick = vm::disconnect, enabled = !state.busy) { Text("断开") }
         }
     }
 }
@@ -279,11 +279,11 @@ private fun ColumnScope.FlashPage(state: UiState, vm: FlasherViewModel) {
         enabled = !state.busy,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(if (state.images.isEmpty()) "+ Add binaries" else "+ Add more")
+        Text(if (state.images.isEmpty()) "+ 选择固件 (.bin)" else "+ 继续添加固件")
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = state.monitorAfterFlash, onCheckedChange = vm::setMonitorAfterFlash)
-        Text("Monitor after flash", Modifier.weight(1f))
+        Text("烧录后自动打开串口", Modifier.weight(1f))
         BaudRatePicker(state.baudRate, enabled = !state.busy, onSelect = vm::setBaudRate)
     }
     Button(
@@ -291,7 +291,7 @@ private fun ColumnScope.FlashPage(state: UiState, vm: FlasherViewModel) {
         enabled = !state.busy && state.chipInfo != null && state.images.isNotEmpty(),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(if (state.images.size > 1) "Flash ${state.images.size} files" else "Flash")
+        Text(if (state.images.size > 1) "开始烧录 ${state.images.size} 个文件" else "开始烧录")
     }
     Progress(state)
     StatusAndLog(state, vm)
@@ -306,20 +306,20 @@ private fun ColumnScope.DevicePage(state: UiState, vm: FlasherViewModel) {
     }
 
     Column(Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false)) {
-        InfoRow("Revision", info.revision?.let { "v${it / 100}.${it % 100}" } ?: "unknown")
-        Text("Security", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+        InfoRow("芯片版本", info.revision?.let { "v${it / 100}.${it % 100}" } ?: "未知")
+        Text("安全特性", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
         if (info.security == null) {
-            Text("Not reported by this chip", style = MaterialTheme.typography.bodySmall)
+            Text("该芯片未上报安全状态", style = MaterialTheme.typography.bodySmall)
         }
-        info.security?.forEach { (name, on) -> InfoRow(name, if (on) "Yes" else "No", highlight = on) }
+        info.security?.forEach { (name, on) -> InfoRow(name, if (on) "已开启" else "未开启", highlight = on) }
     }
 
-    Text("Read flash to file", style = MaterialTheme.typography.titleSmall)
+    Text("读取 Flash 到文件", style = MaterialTheme.typography.titleSmall)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = state.readOffsetText,
             onValueChange = vm::setReadOffset,
-            label = { Text("Offset") },
+            label = { Text("起始地址") },
             singleLine = true,
             enabled = !state.busy,
             modifier = Modifier.weight(1f),
@@ -327,7 +327,7 @@ private fun ColumnScope.DevicePage(state: UiState, vm: FlasherViewModel) {
         OutlinedTextField(
             value = state.readSizeText,
             onValueChange = vm::setReadSize,
-            label = { Text("Size") },
+            label = { Text("读取大小") },
             singleLine = true,
             enabled = !state.busy,
             modifier = Modifier.weight(1f),
@@ -337,10 +337,10 @@ private fun ColumnScope.DevicePage(state: UiState, vm: FlasherViewModel) {
         Button(
             onClick = { saveFile.launch("${info.chip}_${info.mac.replace(":", "")}_${state.readOffsetText}.bin") },
             enabled = !state.busy,
-        ) { Text("Read…") }
+        ) { Text("读取…") }
         Box(Modifier.weight(1f))
         OutlinedButton(onClick = { confirmErase = true }, enabled = !state.busy) {
-            Text("Erase flash", color = MaterialTheme.colorScheme.error)
+            Text("清空 Flash", color = MaterialTheme.colorScheme.error)
         }
     }
     Progress(state)
@@ -349,15 +349,15 @@ private fun ColumnScope.DevicePage(state: UiState, vm: FlasherViewModel) {
     if (confirmErase) {
         AlertDialog(
             onDismissRequest = { confirmErase = false },
-            title = { Text("Erase flash?") },
-            text = { Text("This erases the entire flash of the ${info.chip}, including the bootloader and all data.") },
+            title = { Text("确认清空 Flash？") },
+            text = { Text("此操作将擦除 ${info.chip} 的整个 Flash（含 Bootloader 与所有数据），操作后可重新烧录固件。") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmErase = false
                     vm.eraseFlash()
-                }) { Text("Erase", color = MaterialTheme.colorScheme.error) }
+                }) { Text("确认清空", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("取消") } },
         )
     }
 }
@@ -385,23 +385,23 @@ private fun ColumnScope.EfusePage(state: UiState, vm: FlasherViewModel) {
         OutlinedTextField(
             value = state.efuseFilter,
             onValueChange = vm::setEfuseFilter,
-            placeholder = { Text("Search") },
+            placeholder = { Text("搜索字段") },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        FilterChip(selected = state.efuseSetOnly, onClick = vm::toggleEfuseSetOnly, label = { Text("Set only") })
+        FilterChip(selected = state.efuseSetOnly, onClick = vm::toggleEfuseSetOnly, label = { Text("仅看已设置") })
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "${shown.size} of ${efuses.size} fields · tap one for details",
+            "显示 ${shown.size} / ${efuses.size} 项 · 点击查看详情（已禁用烧写防误触）",
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
         )
         TextButton(onClick = {
             context.getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("eFuse summary", efuseSummary(efuses)))
-        }) { Text("Copy") }
-        TextButton(onClick = vm::readEfuses, enabled = !state.busy) { Text("Reload") }
+                .setPrimaryClip(ClipData.newPlainText("eFuse 摘要", efuseSummary(efuses)))
+        }) { Text("复制") }
+        TextButton(onClick = vm::readEfuses, enabled = !state.busy) { Text("重新读取") }
     }
     LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
         shown.forEachIndexed { i, f ->
@@ -422,7 +422,7 @@ private fun ColumnScope.EfusePage(state: UiState, vm: FlasherViewModel) {
     StatusAndLog(state, vm)
 
     selected?.let { f ->
-        EfuseDialog(f, busy = state.busy, onBurn = { value -> vm.burnEfuse(f, value) }, onDismiss = { selected = null })
+        EfuseDialog(f, onDismiss = { selected = null })
     }
 }
 
@@ -443,8 +443,8 @@ private fun EfuseRow(f: EfuseField, onClick: () -> Unit) {
         }
         if (f.bits > 32) Text(value, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
         val flags = listOfNotNull(
-            "write-protected".takeIf { f.writeProtected },
-            "read-protected".takeIf { f.readProtected },
+            "写保护".takeIf { f.writeProtected },
+            "读保护".takeIf { f.readProtected },
         )
         if (flags.isNotEmpty()) {
             Text(flags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
@@ -452,87 +452,36 @@ private fun EfuseRow(f: EfuseField, onClick: () -> Unit) {
     }
 }
 
-/** Field details, and burning a new value behind a typed confirmation. */
+/** eFuse 只读详情弹窗（已禁用烧写功能，防止误触损坏芯片）。 */
 @Composable
-private fun EfuseDialog(f: EfuseField, busy: Boolean, onBurn: (ByteArray) -> Unit, onDismiss: () -> Unit) {
-    val canBurn = !f.writeProtected && !f.readProtected
-    val isFlag = f.bits == 1
-    var input by remember { mutableStateOf(if (isFlag) "1" else "") }
-    var confirm by remember { mutableStateOf("") }
-    val parsed = if (canBurn && input.isNotBlank()) f.parseNewValue(input) else null
-    val newValue = parsed?.getOrNull()
-
+private fun EfuseDialog(f: EfuseField, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(f.name, fontSize = 18.sp) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                InfoRow("Block", "BLOCK${f.block}")
-                InfoRow("Size", "${f.bits} bit${if (f.bits == 1) "" else "s"}")
-                InfoRow("Value", if (f.bits <= 32) f.displayValue() else "")
+                InfoRow("所属块", "BLOCK${f.block}")
+                InfoRow("位宽", "${f.bits} 位")
+                InfoRow("当前值", if (f.bits <= 32) f.displayValue() else "")
                 if (f.bits > 32) Text(f.displayValue(), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                if (f.writeProtected) Text("Write-protected: this field can no longer be changed.")
-                if (f.readProtected) Text("Read-protected: its value is hidden from software.")
-
-                if (canBurn) {
-                    Text("Burn new value", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
-                    if (!isFlag) {
-                        OutlinedTextField(
-                            value = input,
-                            onValueChange = { input = it },
-                            label = { Text(if (f.bits <= 64) "New value (dec or 0x hex)" else "New value (hex bytes, LSB first)") },
-                            singleLine = f.bits <= 64,
-                            isError = parsed?.isFailure == true,
-                            supportingText = parsed?.exceptionOrNull()?.let { e -> { Text(e.message ?: "Invalid value") } },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (newValue != null) {
-                        Text(
-                            "${f.displayValue()}  →  ${f.copy(value = newValue).displayValue()}",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
-                        )
-                    } else if (isFlag && parsed?.isFailure == true) {
-                        Text("Already burned.")
-                    }
-                    if (f.isDangerous) {
-                        Text(
-                            "This fuse can permanently lock the chip: flashing, booting, debugging or other " +
-                                "fuses. Burn it only if you know exactly what it does.",
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    Text("Burning is permanent and cannot be undone.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(
-                        value = confirm,
-                        onValueChange = { confirm = it },
-                        label = { Text("Type ${f.name} to confirm") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                if (f.writeProtected) Text("写保护：该字段已锁定，无法再修改。")
+                if (f.readProtected) Text("读保护：该字段值对软件隐藏。")
+                Text(
+                    "安全提示：eFuse 烧写不可逆，当前汉化版已禁用烧写按钮，仅支持只读查看。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
-        confirmButton = {
-            if (canBurn) {
-                TextButton(
-                    onClick = {
-                        newValue?.let(onBurn)
-                        onDismiss()
-                    },
-                    enabled = !busy && newValue != null && confirm.trim() == f.name,
-                ) { Text("Burn", color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
     )
 }
 
-/** 1 bit: Yes/No; up to 32 bits: number; longer: hex bytes as stored (LSB first). */
+/** 1 bit: 是/否; 32位及以内: 数值; 更长: 十六进制字节（小端）。 */
 private fun EfuseField.displayValue(): String {
-    if (readProtected) return "hidden"
-    if (bits == 1) return if (value[0].toInt() and 1 == 1) "Yes" else "No"
+    if (readProtected) return "已隐藏"
+    if (bits == 1) return if (value[0].toInt() and 1 == 1) "是" else "否"
     if (bits <= 32) {
         var v = 0L
         value.forEachIndexed { i, b -> v = v or ((b.toLong() and 0xFF) shl (8 * i)) }
@@ -582,11 +531,11 @@ private fun ColumnScope.StatusAndLog(state: UiState, vm: FlasherViewModel) {
         if (state.showLog) {
             TextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("ESP Flasher log", state.log.joinToString("\n")))
-            }) { Text("Copy") }
+                    .setPrimaryClip(ClipData.newPlainText("ESP 烧录器日志", state.log.joinToString("\n")))
+            }) { Text("复制") }
         }
         if (state.log.isNotEmpty()) {
-            TextButton(onClick = vm::toggleLog) { Text(if (state.showLog) "Hide" else "Details") }
+            TextButton(onClick = vm::toggleLog) { Text(if (state.showLog) "收起" else "详情") }
         }
     }
     if (state.showLog) ConsoleLines(state.log)
@@ -596,13 +545,13 @@ private fun ColumnScope.StatusAndLog(state: UiState, vm: FlasherViewModel) {
 private fun ColumnScope.MonitorPage(state: UiState, vm: FlasherViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.monitoring) {
-            OutlinedButton(onClick = vm::stopMonitor) { Text("Stop") }
-            OutlinedButton(onClick = vm::startMonitor) { Text("Reset") }
+            OutlinedButton(onClick = vm::stopMonitor) { Text("停止") }
+            OutlinedButton(onClick = vm::startMonitor) { Text("重启板子") }
         } else {
-            Button(onClick = vm::startMonitor, enabled = !state.busy) { Text("Run & monitor") }
+            Button(onClick = vm::startMonitor, enabled = !state.busy) { Text("运行并监听") }
         }
         Box(Modifier.weight(1f))
-        TextButton(onClick = vm::clearMonitor) { Text("Clear") }
+        TextButton(onClick = vm::clearMonitor) { Text("清屏") }
     }
     ConsoleLines(state.monitorLines)
 
@@ -615,11 +564,11 @@ private fun ColumnScope.MonitorPage(state: UiState, vm: FlasherViewModel) {
         OutlinedTextField(
             value = input,
             onValueChange = { input = it },
-            placeholder = { Text("Send to device") },
+            placeholder = { Text("向设备发送内容") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send() }),
-            trailingIcon = { TextButton(onClick = send) { Text("Send") } },
+            trailingIcon = { TextButton(onClick = send) { Text("发送") } },
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -629,7 +578,7 @@ private fun ColumnScope.MonitorPage(state: UiState, vm: FlasherViewModel) {
 private fun BaudRatePicker(selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, enabled = enabled) { Text("$selected baud") }
+        OutlinedButton(onClick = { expanded = true }, enabled = enabled) { Text("$selected 波特率") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             FLASH_BAUD_RATES.forEach { baud ->
                 DropdownMenuItem(

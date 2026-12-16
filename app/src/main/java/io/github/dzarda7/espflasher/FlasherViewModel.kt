@@ -117,7 +117,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
                     // On the worker, so it runs after a task that is still failing on the dead port.
                     launch(worker) {
                         disconnectInternal()
-                        status("Device unplugged", error = true)
+                        status("设备已断开连接", error = true)
                     }
                 }
             }
@@ -211,7 +211,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun connect(driver: UsbSerialDriver) = runTask {
         disconnectInternal()
-        status("Opening ${driver.device.productName ?: "device"}…")
+        status("正在打开 ${driver.device.productName ?: "设备"}…")
         val bridge = openBridge(driver.device.vendorId, driver.device.productId)
         val s = try {
             Flasher(bridge)
@@ -240,15 +240,15 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(chipInfo = info, readSizeText = info.flashSize?.let { size -> "0x%X".format(size) } ?: "")
         }
         log("MAC ${info.mac}")
-        status("Connected to ${info.chip}")
+        status("已连接到 ${info.chip}")
     }
 
     fun flash() = runTask {
-        val s = flasher ?: error("Not connected")
-        val images = _state.value.images.ifEmpty { error("No binaries selected") }
+        val s = flasher ?: error("尚未连接设备")
+        val images = _state.value.images.ifEmpty { error("尚未选择固件文件") }
         val resolver = getApplication<Application>().contentResolver
         val loaded = images.map { img ->
-            val data = resolver.openInputStream(img.uri)?.use { it.readBytes() } ?: error("Cannot read ${img.name}")
+            val data = resolver.openInputStream(img.uri)?.use { it.readBytes() } ?: error("无法读取 ${img.name}")
             Triple(img.name, parseOffset(img.offsetText), data)
         }
         val total = loaded.sumOf { it.third.size }
@@ -257,7 +257,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         val start = SystemClock.elapsedRealtime()
         var done = 0
         loaded.forEachIndexed { i, (name, offset, data) ->
-            status("Flashing $name (${i + 1}/${loaded.size}) at 0x%X…".format(offset))
+            status("正在烧录 $name (${i + 1}/${loaded.size}) 到 0x%X…".format(offset))
             s.flash(data, offset) { written, _ ->
                 _state.update { it.copy(progress = (done + written).toFloat() / total) }
             }
@@ -265,8 +265,8 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         }
         val seconds = (SystemClock.elapsedRealtime() - start) / 1000.0
         status(
-            "Flashed and verified ${loaded.size} file${if (loaded.size == 1) "" else "s"}, ${total / 1024} KB " +
-                "in %.1f s (%.0f kbit/s)".format(seconds, total * 8 / 1000.0 / seconds),
+            "已完成烧录并校验 ${loaded.size} 个文件，共 ${total / 1024} KB，" +
+                "耗时 %.1f 秒 (%.0f kbit/s)".format(seconds, total * 8 / 1000.0 / seconds),
         )
 
         if (_state.value.monitorAfterFlash) {
@@ -274,55 +274,55 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             s.reset()
             inBootloader = false
-            log("Target reset")
+            log("已重启目标设备")
         }
     }
 
     fun eraseFlash() = runTask {
-        val s = flasher ?: error("Not connected")
+        val s = flasher ?: error("尚未连接设备")
         ensureBootloader(s)
-        status("Erasing flash, this can take a minute…")
+        status("正在清空 Flash，可能需要约 1 分钟…")
         val start = SystemClock.elapsedRealtime()
         s.eraseFlash()
-        status("Flash erased in %.1f s".format((SystemClock.elapsedRealtime() - start) / 1000.0))
+        status("Flash 已清空，耗时 %.1f 秒".format((SystemClock.elapsedRealtime() - start) / 1000.0))
     }
 
     /** Reads the range set on the Device page and writes it to [uri]. */
     fun readFlash(uri: Uri) = runTask {
-        val s = flasher ?: error("Not connected")
+        val s = flasher ?: error("尚未连接设备")
         val offset = parseOffset(_state.value.readOffsetText)
         val size = parseOffset(_state.value.readSizeText)
         ensureBootloader(s)
-        status("Reading ${size / 1024} KB at 0x%X…".format(offset))
+        status("正在读取 ${size / 1024} KB (起始 0x%X)…".format(offset))
         val start = SystemClock.elapsedRealtime()
         val data = s.readFlash(offset, size, progress)
         getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(data) }
-            ?: error("Cannot write output file")
+            ?: error("无法写入输出文件")
         val seconds = (SystemClock.elapsedRealtime() - start) / 1000.0
-        status("Read ${size / 1024} KB in %.1f s (%.0f kbit/s)".format(seconds, size * 8 / 1000.0 / seconds))
+        status("已读取 ${size / 1024} KB，耗时 %.1f 秒 (%.0f kbit/s)".format(seconds, size * 8 / 1000.0 / seconds))
     }
 
     fun readEfuses() = runTask {
-        val s = flasher ?: error("Not connected")
+        val s = flasher ?: error("尚未连接设备")
         ensureBootloader(s)
-        status("Reading eFuses…")
+        status("正在读取 eFuse…")
         val start = SystemClock.elapsedRealtime()
         val count = loadEfuses(s)
-        status("Read $count eFuse fields in %.1f s".format((SystemClock.elapsedRealtime() - start) / 1000.0))
+        status("已读取 $count 项 eFuse 字段，耗时 %.1f 秒".format((SystemClock.elapsedRealtime() - start) / 1000.0))
     }
 
     /** Irreversibly burns [value] into [field], then reads all eFuses back. */
     fun burnEfuse(field: EfuseField, value: ByteArray) = runTask {
-        val s = flasher ?: error("Not connected")
+        val s = flasher ?: error("尚未连接设备")
         ensureBootloader(s)
-        status("Burning ${field.name}…")
+        status("正在烧写 ${field.name}…")
         s.burnEfuse(field, value)
         loadEfuses(s)
-        status("Burned ${field.name}")
+        status("已烧写 ${field.name}")
     }
 
     private fun loadEfuses(s: Flasher): Int {
-        val revision = _state.value.chipInfo?.revision ?: error("Chip revision unknown")
+        val revision = _state.value.chipInfo?.revision ?: error("芯片版本号未知")
         val efuses = s.readEfuses(revision, progress)
         _state.update { it.copy(efuses = efuses) }
         return efuses.size
@@ -345,7 +345,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         val bytes = (text + "\n").toByteArray()
         // usb-serial-for-android allows writing while another thread is reading.
         viewModelScope.launch(Dispatchers.IO) {
-            if (!bridge.write(bytes, bytes.size, 1000)) status("Monitor: write failed", error = true)
+            if (!bridge.write(bytes, bytes.size, 1000)) status("串口：发送失败", error = true)
         }
     }
 
@@ -370,14 +370,14 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         while (true) {
             val driver = findDriver(vendorId, productId)
             if (driver != null) {
-                if (!requestPermission(driver.device)) error("USB permission denied")
+                if (!requestPermission(driver.device)) error("未授予 USB 设备访问权限")
                 try {
                     return UsbSerialBridge(usbManager, driver) { _, msg -> log(msg) }
                 } catch (e: Exception) {
-                    log("Open failed, retrying: ${e.message}")
+                    log("打开串口失败，正在重试：${e.message}")
                 }
             }
-            if (SystemClock.elapsedRealtime() > deadline) error("Device disappeared. Hold BOOT and reset the board, then try again")
+            if (SystemClock.elapsedRealtime() > deadline) error("设备无响应。请按住 BOOT 键并点按 RESET 重启板子后重试")
             SystemClock.sleep(50)
         }
     }
@@ -393,7 +393,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
     private fun enterBootloader(s: Flasher): Int? {
         s.bridge.setBaudRate(ROM_BAUD)
         currentBaud = ROM_BAUD
-        status("Connecting…")
+        status("正在连接芯片…")
         s.connect()
         inBootloader = true
         applyBaudRate(s)
@@ -410,7 +410,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         if (baud == currentBaud || s.bridge.isUsbJtag() || s.chip() == "ESP8266") return
         s.changeBaudRate(baud)
         currentBaud = baud
-        log("Baud rate set to $baud")
+        log("波特率已切换为 $baud")
     }
 
     private fun launchMonitor(s: Flasher) {
@@ -432,7 +432,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
                 while (isActive) {
                     val n = s.bridge.read(buf, buf.size, 100)
                     if (n < 0) {
-                        status("Monitor: connection lost", error = true)
+                        status("串口：连接已断开", error = true)
                         break
                     }
                     if (n == 0) continue
@@ -446,7 +446,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
                     (chars as Buffer).clear()
                 }
             } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) status("Monitor: ${e.message}", error = true)
+                if (e !is kotlinx.coroutines.CancellationException) status("串口错误：${e.message}", error = true)
             } finally {
                 _state.update { it.copy(monitoring = false) }
             }
